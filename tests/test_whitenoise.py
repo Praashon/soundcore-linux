@@ -24,6 +24,11 @@ class TestWhiteNoise(unittest.TestCase):
                     self.assertEqual(wf.getframerate(), 8000)
                     self.assertGreater(wf.getnframes(), 4000)
 
+    def test_rejects_path_traversal_track_id(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                ensure_track_wav("../../etc/passwd", cache_dir=Path(tmp))
+
 
 if __name__ == "__main__":
     unittest.main()

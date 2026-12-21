@@ -29,6 +29,8 @@ def encode_packet(cmd_group: int, cmd_id: int, payload: bytes = b"") -> bytes:
     if not (0 <= cmd_group <= 0xFF and 0 <= cmd_id <= 0xFF):
         raise ValueError("cmd_group and cmd_id must fit in one byte")
     total_len = len(OUTBOUND_HEADER) + 2 + 2 + len(payload) + 1
+    if total_len > MAX_PACKET_LEN:
+        raise ValueError(f"Packet length {total_len} exceeds maximum {MAX_PACKET_LEN}")
     body = (
         OUTBOUND_HEADER
         + bytes((cmd_group, cmd_id))
@@ -73,6 +75,9 @@ class PacketDeframer:
     def feed(self, chunk: bytes) -> list[InboundPacket]:
         if chunk:
             self._buffer.extend(chunk)
+            max_buf = MAX_PACKET_LEN * 4
+            if len(self._buffer) > max_buf:
+                del self._buffer[: len(self._buffer) - max_buf]
         packets: list[InboundPacket] = []
         hdr_len = len(self._header)
 

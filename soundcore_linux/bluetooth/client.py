@@ -11,7 +11,6 @@ from collections.abc import Callable, Sequence
 
 from soundcore_linux.protocol import (
     A3004_CAPABILITIES,
-    CUSTOM_PRESET_ID,
     AmbientSoundMode,
     AmbientSoundModeCycle,
     AutoPowerOff,
@@ -48,7 +47,7 @@ from soundcore_linux.protocol import (
     parse_state_update,
 )
 
-from .discovery import load_channel_cache, save_channel_cache
+from .discovery import is_valid_mac, load_channel_cache, save_channel_cache
 
 StateCallback = Callable[[DeviceState], None]
 PacketLogCallback = Callable[[str, bytes], None]  # direction ("TX"|"RX"), raw bytes
@@ -157,8 +156,12 @@ class SoundcoreClient(AbstractSoundcoreClient):
         return self._connected and self._sock is not None
 
     def connect(self, mac: str, channel: int | None = None) -> DeviceState:
+        target_mac = mac.strip().upper()
+        if not is_valid_mac(target_mac):
+            raise SoundcoreError(f"Invalid Bluetooth MAC address: {mac!r}")
+        if channel is not None and not (1 <= channel <= 30):
+            raise SoundcoreError(f"Invalid RFCOMM channel: {channel!r}")
         self.disconnect()
-        target_mac = mac.upper()
         self.mac = target_mac
 
         candidates = self._channel_candidates(target_mac, channel)
@@ -316,16 +319,17 @@ class SoundcoreClient(AbstractSoundcoreClient):
                     changed = True
                 elif cmd == (0x0B, 0x01):
                     total, idx, devs = parse_dual_connections(pkt.body)
-                    if idx == 1:
-                        self._dual_accum.clear()
-                    self._dual_accum[idx] = devs
-                    if len(self._dual_accum) >= max(1, total):
-                        merged: list[DualConnectionDevice] = []
-                        for k in sorted(self._dual_accum):
-                            merged.extend(self._dual_accum[k])
-                        self.state.dual_devices = merged
-                        self._dual_accum.clear()
-                        changed = True
+                    if 1 <= total <= 16 and 1 <= idx <= total:
+                        if idx == 1:
+                            self._dual_accum.clear()
+                        self._dual_accum[idx] = devs
+                        if len(self._dual_accum) >= total:
+                            merged: list[DualConnectionDevice] = []
+                            for k in sorted(self._dual_accum):
+                                merged.extend(self._dual_accum[k])
+                            self.state.dual_devices = merged
+                            self._dual_accum.clear()
+                            changed = True
             except ValueError:
                 pass
 
@@ -581,6 +585,3 @@ class MockSoundcoreClient(AbstractSoundcoreClient):
         self._emit_packet("TX", build_set_auto_power_off(enabled, duration_index))
         self.state.auto_power_off = AutoPowerOff(enabled=bool(enabled), duration_index=duration_index)
         self._emit_state()
-
-    def unused_custom_id_helper(self) -> int:
-        return CUSTOM_PRESET_ID

@@ -88,18 +88,6 @@ class AutoPowerOff:
     enabled: bool = True
     duration_index: int = 0
 
-    DURATION_LABELS: dict[int, str] = field(
-        default_factory=lambda: {
-            0: "10 min",
-            1: "30 min",
-            2: "60 min",
-            3: "120 min",
-        },
-        init=False,
-        repr=False,
-        compare=False,
-    )
-
 
 AUTO_POWER_OFF_LABELS: dict[int, str] = {
     0: "10 min",

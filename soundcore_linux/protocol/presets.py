@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,6 +14,9 @@ from .models import EqualizerConfig
 BAND_FREQUENCIES_HZ: tuple[int, ...] = (100, 200, 400, 800, 1600, 3200, 6400, 12800)
 CUSTOM_PRESET_ID = 0xFEFE
 DEFAULT_PRESETS_PATH = Path.home() / ".config" / "soundcore-linux" / "presets.json"
+_MAX_PRESET_FILE_BYTES = 256 * 1024
+_MAX_PRESETS = 100
+_MAX_NAME_LEN = 64
 
 
 @dataclass(frozen=True)
@@ -115,6 +120,44 @@ def bands_from_db(values_db: Sequence[float]) -> list[int]:
     return out
 
 
+def _parse_preset_items(raw: object) -> list[EqualizerPreset]:
+    items = raw.get("presets", []) if isinstance(raw, dict) else []
+    if not isinstance(items, list):
+        return []
+    out: list[EqualizerPreset] = []
+    for item in items:
+        if len(out) >= _MAX_PRESETS or not isinstance(item, dict):
+            continue
+        raw_name = item.get("name", "")
+        if not isinstance(raw_name, str):
+            continue
+        name = raw_name.strip()[:_MAX_NAME_LEN]
+        raw_bands = item.get("bands")
+        if not name or not isinstance(raw_bands, list) or len(raw_bands) < 8:
+            continue
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in raw_bands[:8]):
+            continue
+        bands = [max(-120, min(134, int(v))) for v in raw_bands[:8]]
+        bands.extend([0, -120])
+        out.append(EqualizerPreset(CUSTOM_PRESET_ID, name, "Custom", tuple(bands)))
+    return out
+
+
+def _atomic_write_json(target: Path, payload: dict) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(payload, indent=2) + "\n")
+        os.replace(tmp_name, target)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 class CustomPresetStore:
     """Persist user custom EQ profiles to JSON."""
 
@@ -125,43 +168,25 @@ class CustomPresetStore:
         if not self.path.exists():
             return []
         try:
+            if self.path.stat().st_size > _MAX_PRESET_FILE_BYTES:
+                return []
             data = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             return []
-        items = data.get("presets", []) if isinstance(data, dict) else []
-        out: list[EqualizerPreset] = []
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            name = str(item.get("name", "")).strip()
-            raw_bands = item.get("bands")
-            if not name or not isinstance(raw_bands, list) or len(raw_bands) < 8:
-                continue
-            bands = [max(-120, min(134, int(v))) for v in raw_bands[:8]]
-            bands.extend([0, -120])
-            out.append(
-                EqualizerPreset(
-                    id=CUSTOM_PRESET_ID,
-                    name=name,
-                    category="Custom",
-                    bands=tuple(bands),
-                )
-            )
-        return out
+        return _parse_preset_items(data)
 
     def save(self, presets: Sequence[EqualizerPreset]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "version": 1,
             "presets": [
-                {"name": p.name, "bands": list(p.visible_bands)}
-                for p in presets
+                {"name": p.name[:_MAX_NAME_LEN], "bands": list(p.visible_bands)}
+                for p in list(presets)[:_MAX_PRESETS]
             ],
         }
-        self.path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        _atomic_write_json(self.path, payload)
 
     def upsert(self, name: str, bands_tenths_db: Sequence[int]) -> list[EqualizerPreset]:
-        clean = name.strip()
+        clean = name.strip()[:_MAX_NAME_LEN]
         if not clean:
             raise ValueError("Preset name cannot be empty")
         if len(bands_tenths_db) < 8:
@@ -190,27 +215,20 @@ class CustomPresetStore:
 
     def export_to(self, destination: Path) -> None:
         presets = self.load()
-        destination.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "version": 1,
             "presets": [{"name": p.name, "bands": list(p.visible_bands)} for p in presets],
         }
-        destination.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        _atomic_write_json(destination, payload)
 
     def import_from(self, source: Path) -> list[EqualizerPreset]:
+        if source.stat().st_size > _MAX_PRESET_FILE_BYTES:
+            raise ValueError(f"Preset file exceeds {_MAX_PRESET_FILE_BYTES} bytes limit")
         data = json.loads(source.read_text(encoding="utf-8"))
-        items = data.get("presets", []) if isinstance(data, dict) else []
-        existing = self.load()
-        by_key = {_norm(p.name): p for p in existing}
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            name = str(item.get("name", "")).strip()
-            raw_bands = item.get("bands")
-            if not name or not isinstance(raw_bands, list) or len(raw_bands) < 8:
-                continue
-            bands = tuple(max(-120, min(134, int(v))) for v in raw_bands[:8]) + (0, -120)
-            by_key[_norm(name)] = EqualizerPreset(CUSTOM_PRESET_ID, name, "Custom", bands)
-        merged = list(by_key.values())
+        incoming = _parse_preset_items(data)
+        by_key = {_norm(p.name): p for p in self.load()}
+        for preset in incoming:
+            by_key[_norm(preset.name)] = preset
+        merged = list(by_key.values())[:_MAX_PRESETS]
         self.save(merged)
         return merged

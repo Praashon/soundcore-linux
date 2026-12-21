@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
+from soundcore_linux.bluetooth import SoundcoreClient
+from soundcore_linux.bluetooth.client import SoundcoreError
 from soundcore_linux.protocol import (
     CUSTOM_PRESET_ID,
     OFFICIAL_PRESETS,
@@ -26,12 +29,14 @@ from soundcore_linux.protocol import (
     build_set_dual_connections_enabled,
     build_set_equalizer_with_drc,
     build_set_sound_modes,
+    encode_packet,
     match_preset_for_config,
     parse_dual_connections,
     parse_equalizer_update,
     parse_sound_modes_update,
     parse_state_update,
 )
+from soundcore_linux.protocol.packet import MAX_PACKET_LEN
 
 # Real captured packets from user's soundcore Q20i (A3004, fw 05.07, RFCOMM ch 6)
 REAL_STATE_HEX = (
@@ -189,6 +194,43 @@ class TestDeframerAndPresets(unittest.TestCase):
             self.assertEqual(store.load(), [])
             imported = store.import_from(export_path)
             self.assertEqual(len(imported), 1)
+
+    def test_security_bounds_and_validation(self) -> None:
+        with self.assertRaises(ValueError):
+            encode_packet(0x01, 0x01, b"\x00" * MAX_PACKET_LEN)
+
+        deframer = PacketDeframer()
+        deframer.feed(b"\x55" * (MAX_PACKET_LEN * 8))
+        self.assertLessEqual(len(deframer._buffer), MAX_PACKET_LEN * 4)
+        pkts = deframer.feed(bytes.fromhex(REAL_EQ_HEX))
+        self.assertEqual(len(pkts), 1)
+        self.assertEqual(pkts[0].command, (0x02, 0x01))
+
+        with self.assertRaises(SoundcoreError):
+            SoundcoreClient().connect("not-a-mac")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store_path = Path(tmp) / "presets.json"
+            bad_json = Path(tmp) / "bad.json"
+            bad_json.write_text(
+                json.dumps(
+                    {
+                        "presets": [
+                            {"name": "BoolBad", "bands": [True, 0, 0, 0, 0, 0, 0, 0]},
+                            {"name": "Good", "bands": [10, 0, 0, 0, 0, 0, 0, -10]},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            store = CustomPresetStore(store_path)
+            imported = store.import_from(bad_json)
+            self.assertEqual([p.name for p in imported], ["Good"])
+
+            big = Path(tmp) / "big.json"
+            big.write_bytes(b" " * (300 * 1024))
+            with self.assertRaises(ValueError):
+                store.import_from(big)
 
 
 if __name__ == "__main__":

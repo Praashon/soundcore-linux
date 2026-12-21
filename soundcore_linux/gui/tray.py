@@ -71,7 +71,7 @@ class SoundcoreTray(QSystemTrayIcon):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setIcon(render_tray_icon(None, False))
-        self.setToolTip("Soundcore Linux — Disconnected")
+        self.setToolTip("Soundcore Linux: Disconnected")
 
         menu = QMenu()
         self.status_action = QAction("Disconnected")
@@ -129,7 +129,7 @@ class SoundcoreTray(QSystemTrayIcon):
     def update_state(self, device_name: str, connected: bool, state: DeviceState | None) -> None:
         if not connected or state is None:
             self.setIcon(render_tray_icon(None, False))
-            self.setToolTip("Soundcore Linux — Disconnected")
+            self.setToolTip("Soundcore Linux: Disconnected")
             self.status_action.setText("Disconnected")
             return
 

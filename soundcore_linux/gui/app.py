@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PyQt6.QtCore import QObject, pyqtSignal
@@ -47,6 +47,7 @@ class ClientBridge(QObject):
     def __init__(self, client: AbstractSoundcoreClient) -> None:
         super().__init__()
         self.client = client
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="soundcore-cmd")
         client.on_state_change(self.state_updated.emit)
         client.on_packet(self.packet_logged.emit)
         client.on_connection_change(self.connection_changed.emit)
@@ -60,7 +61,10 @@ class ClientBridge(QObject):
             except Exception as exc:
                 self.error_occurred.emit(f"Unexpected error: {exc}")
 
-        threading.Thread(target=_worker, daemon=True).start()
+        self._executor.submit(_worker)
+
+    def shutdown(self) -> None:
+        self._executor.shutdown(wait=False, cancel_futures=True)
 
 
 def launch_gui(
@@ -207,6 +211,7 @@ def launch_gui(
         window.show()
 
     code = app.exec()
+    bridge.shutdown()
     client.disconnect()
     return code
 

@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import array
 import math
+import os
 import random
+import tempfile
 import wave
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,6 +37,7 @@ SOUNDSCAPE_TRACKS: tuple[SoundscapeTrack, ...] = (
     SoundscapeTrack("campfire", "Night Campfire", "Warm ember bed with soft crackles"),
     SoundscapeTrack("hum", "Deep Focus Hum", "Smooth harmonic drone for concentration"),
 )
+VALID_TRACK_IDS: frozenset[str] = frozenset(t.track_id for t in SOUNDSCAPE_TRACKS)
 
 MIX_PRESETS: dict[str, dict[str, int]] = {
     "Rainy Night": {"rain": 75, "wind": 25, "brown": 20},
@@ -185,19 +188,29 @@ def ensure_track_wav(
     seconds: int = LOOP_SECONDS,
 ) -> Path:
     """Return path to cached WAV file, synthesizing it on first use."""
+    if track_id not in VALID_TRACK_IDS:
+        raise ValueError(f"Unknown soundscape track: {track_id!r}")
     cache_dir.mkdir(parents=True, exist_ok=True)
     wav_path = cache_dir / f"{track_id}.wav"
     if wav_path.exists() and wav_path.stat().st_size > 1024:
         return wav_path
 
     pcm = synthesize_track_pcm(track_id, sample_rate=sample_rate, seconds=seconds)
-    tmp_path = wav_path.with_suffix(".wav.tmp")
-    with wave.open(str(tmp_path), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(sample_rate)
-        wf.writeframes(pcm.tobytes())
-    tmp_path.replace(wav_path)
+    fd, tmp_name = tempfile.mkstemp(dir=cache_dir, prefix=f".{track_id}.", suffix=".tmp")
+    os.close(fd)
+    try:
+        with wave.open(tmp_name, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(sample_rate)
+            wf.writeframes(pcm.tobytes())
+        os.replace(tmp_name, wav_path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
     return wav_path
 
 

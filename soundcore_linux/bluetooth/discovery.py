@@ -3,13 +3,21 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 SOUNDCORE_VENDOR_UUID = "0cf12d31-fac3-4553-bd80-d6832e7b3004"
 CHANNEL_CACHE_PATH = Path.home() / ".config" / "soundcore-linux" / "rfcomm_cache.json"
+_MAC_RE = re.compile(r"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
+_MAX_CACHE_BYTES = 64 * 1024
+
+
+def is_valid_mac(mac: str) -> bool:
+    return bool(_MAC_RE.match(mac.strip()))
 _SOUNDCORE_KEYWORDS = (
     "soundcore",
     "anker",
@@ -44,20 +52,44 @@ def load_channel_cache() -> dict[str, int]:
     if not CHANNEL_CACHE_PATH.exists():
         return {}
     try:
+        if CHANNEL_CACHE_PATH.stat().st_size > _MAX_CACHE_BYTES:
+            return {}
         data = json.loads(CHANNEL_CACHE_PATH.read_text(encoding="utf-8"))
         if isinstance(data, dict):
-            return {str(k).upper(): int(v) for k, v in data.items() if isinstance(v, int)}
+            return {
+                str(k).upper(): int(v)
+                for k, v in data.items()
+                if isinstance(k, str)
+                and is_valid_mac(k)
+                and isinstance(v, int)
+                and not isinstance(v, bool)
+                and 1 <= v <= 30
+            }
     except (OSError, ValueError, json.JSONDecodeError):
         pass
     return {}
 
 
 def save_channel_cache(mac: str, channel: int) -> None:
+    if not is_valid_mac(mac) or isinstance(channel, bool) or not (1 <= channel <= 30):
+        return
     cache = load_channel_cache()
     cache[mac.upper()] = int(channel)
     try:
         CHANNEL_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        CHANNEL_CACHE_PATH.write_text(json.dumps(cache, indent=2) + "\n", encoding="utf-8")
+        fd, tmp_name = tempfile.mkstemp(
+            dir=CHANNEL_CACHE_PATH.parent, prefix=".rfcomm_cache.", suffix=".tmp"
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(json.dumps(cache, indent=2) + "\n")
+            os.replace(tmp_name, CHANNEL_CACHE_PATH)
+        except Exception:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
     except OSError:
         pass
 
