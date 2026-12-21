@@ -15,7 +15,7 @@ Evidence files saved under [`analysis/evidence/`](evidence/):
 | `apk_artifact.json` | `inspect-artifact` | 8,906 archive entries; `classes.dex` is only 333 KB (`com.ijm.dataencryption.DETool` stub wrapper for `com.oceanwing.soundcore.application.SoundCoreApplication`). |
 | `ijiami_entropy.json` | `inspect-byte-entropy` | `assets/ijiami.dat` (22.6 MB, SHA-256 `bca965843a82025f59ebcfad44961d8818d38bef6c394cce9493e252f85eed7c`) exhibits high entropy across 5,535 blocks, confirming encrypted/packed DEX payload (**iJiami / 爱加密**). |
 | `libexec_deps.json` | `inspect-elf-dependencies` | `lib/arm64-v8a/libexec.so` (633 KB, SHA-256 `2597fc61d95438fcfe526fb64cfe683a5acbc478cf895809d9f155012f85caa4`) is an ARM64 `BIND_NOW` shared object packer loader. |
-| `libscnativelib_deps.json` | `inspect-elf-dependencies` | `lib/arm64-v8a/libscnativelib.so` (1.03 MB) exports JNI helpers for AEC, MP3/LAME, LZF, SBC decoding, QQMusic SDK, and peak detection — not the Bluetooth RFCOMM protocol stack. |
+| `libscnativelib_deps.json` | `inspect-elf-dependencies` | `lib/arm64-v8a/libscnativelib.so` (1.03 MB) exports JNI helpers for AEC, MP3/LAME, LZF, SBC decoding, QQMusic SDK, and peak detection (not the Bluetooth RFCOMM protocol stack). |
 | `libscnativelib_hardening.json` | `inspect-binary-hardening` | ARM64 `ET_DYN` shared object with `NX` enabled (`PT_GNU_STACK` non-executable). |
 | `libapp_dart_aot.json` | `inspect-dart-aot` | Flutter `arm64-v8a` AOT snapshot (`libapp.so`, 10.2 MB, hash `f71c76320d35b65f1164dbaa6d95fe09`, `legacy-split` profile). Used for HearID & AI Chat UI rather than core A3004 RFCOMM control. |
 
