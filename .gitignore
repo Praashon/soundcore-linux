@@ -7,4 +7,5 @@ build/
 .pytest_cache/
 .venv/
 *.deb
+*.pkg.tar.zst
 .DS_Store

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "soundcore-linux"
-version = "1.0.0"
+version = "1.0.1"
 description = "Reverse-engineered native Linux desktop app, system tray, and CLI for Anker Soundcore Q20i (A3004) and compatible Soundcore RFCOMM headphones."
 requires-python = ">=3.10"
 

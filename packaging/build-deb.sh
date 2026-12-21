@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="1.0.0"
+VERSION="1.0.1"
 PKG_NAME="soundcore-linux"
 ARCH="all"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -60,7 +60,7 @@ Comment=Control Anker Soundcore headphones on Linux
 Exec=/usr/bin/soundcore-linux
 Icon=soundcore-linux
 Terminal=false
-Categories=AudioVideo;Audio;Settings;
+Categories=AudioVideo;Audio;Mixer;
 Keywords=soundcore;anker;q20i;anc;equalizer;headphones;bluetooth;
 StartupWMClass=soundcore-linux
 EOF

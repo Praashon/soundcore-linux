@@ -1,0 +1,55 @@
+# Maintainer: Prashon <prashon.social@gmail.com>
+pkgname=soundcore-linux
+pkgver=1.0.1
+pkgrel=1
+pkgdesc="Desktop app and CLI for Anker Soundcore headphones"
+arch=('any')
+url="https://github.com/Praashon/soundcore-linux"
+license=('MIT')
+depends=('python' 'python-pyqt6' 'qt6-multimedia' 'bluez-utils')
+optdepends=('python-dbus: faster BlueZ D-Bus discovery')
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
+# shortcut: uses SKIP so build-arch.sh works pre-tag and standalone; pin exact sha256 when submitting to AUR
+sha256sums=('SKIP')
+
+package() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+
+  install -d "${pkgdir}/usr/lib/${pkgname}"
+  cp -a soundcore_linux "${pkgdir}/usr/lib/${pkgname}/"
+  find "${pkgdir}/usr/lib/${pkgname}" -type d -name "__pycache__" -exec rm -rf {} +
+  find "${pkgdir}/usr/lib/${pkgname}" -type f -name "*.py[cod]" -delete
+
+  install -Dm644 assets/soundcore-linux.svg "${pkgdir}/usr/lib/${pkgname}/assets/soundcore-linux.svg"
+  install -Dm644 assets/soundcore-linux.svg "${pkgdir}/usr/share/icons/hicolor/scalable/apps/${pkgname}.svg"
+
+  install -Dm755 /dev/stdin "${pkgdir}/usr/bin/soundcore-linux" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+export PYTHONPATH="/usr/lib/soundcore-linux${PYTHONPATH:+:$PYTHONPATH}"
+exec /usr/bin/python3 -m soundcore_linux.cli gui "$@"
+EOF
+
+  install -Dm755 /dev/stdin "${pkgdir}/usr/bin/soundcore-ctl" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+export PYTHONPATH="/usr/lib/soundcore-linux${PYTHONPATH:+:$PYTHONPATH}"
+exec /usr/bin/python3 -m soundcore_linux.cli "$@"
+EOF
+
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/${pkgname}.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Soundcore Linux
+Comment=Control Anker Soundcore headphones on Linux
+Exec=/usr/bin/soundcore-linux
+Icon=soundcore-linux
+Terminal=false
+Categories=AudioVideo;Audio;Mixer;
+Keywords=soundcore;anker;q20i;anc;equalizer;headphones;bluetooth;
+StartupWMClass=soundcore-linux
+EOF
+
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 README.md "${pkgdir}/usr/share/doc/${pkgname}/README.md"
+}

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Praashon/soundcore-linux/releases/latest">Download .deb</a> ·
+  <a href="https://github.com/Praashon/soundcore-linux/releases/latest">Releases</a> ·
   <a href="#install">Install</a> ·
   <a href="#command-line">CLI</a> ·
   <a href="analysis/REPORT.md">Protocol Notes</a>
@@ -47,17 +47,35 @@
 
 ## Install
 
-### Debian, Ubuntu, Linux Mint, Pop!\_OS
+### Arch, CachyOS, EndeavourOS, Manjaro
 
-Grab `soundcore-linux_1.0.0_all.deb` from the [Releases](https://github.com/Praashon/soundcore-linux/releases) page and install it:
+Download `soundcore-linux-1.0.1-1-any.pkg.tar.zst` from the [Releases](https://github.com/Praashon/soundcore-linux/releases) page and install it:
 
 ```bash
-sudo apt install ./soundcore-linux_1.0.0_all.deb
+sudo pacman -U ./soundcore-linux-1.0.1-1-any.pkg.tar.zst
+```
+
+Open **Soundcore Linux** from your app launcher, or run `soundcore-linux` in a terminal. To uninstall later, run `sudo pacman -R soundcore-linux`.
+
+Or build and install directly with `makepkg`:
+
+```bash
+git clone https://github.com/Praashon/soundcore-linux.git
+cd soundcore-linux/packaging/arch
+makepkg -si
+```
+
+### Debian, Ubuntu, Linux Mint, Pop!\_OS
+
+Grab `soundcore-linux_1.0.1_all.deb` from the [Releases](https://github.com/Praashon/soundcore-linux/releases) page and install it:
+
+```bash
+sudo apt install ./soundcore-linux_1.0.1_all.deb
 ```
 
 Open **Soundcore Linux** from your app menu, or run `soundcore-linux` in a terminal.
 
-### Arch, CachyOS, Fedora, or from source
+### Fedora or from source
 
 Install Python 3, PyQt6 (with `QtMultimedia`), and BlueZ, then run:
 
