@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Soundcore Linux
+Comment=Control Anker Soundcore Q20i (A3004) headphones on Linux
+Exec=/home/praashon/Projects/Personal_Projects/Anker_Soundcore_Reverse/run-gui.sh
+Icon=audio-headset
+Terminal=false
+Categories=AudioVideo;Audio;Settings;
+Keywords=soundcore;anker;q20i;anc;equalizer;headphones;bluetooth;
